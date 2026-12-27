@@ -163,8 +163,9 @@ filesystem path.
 - Support creating a missing database through an explicit
   configuration option.
 - Reject attempts to open a missing database when creation is disabled.
-- Prevent simultaneous ownership of the same database by multiple
-  processes.
+- Enforce exclusive ownership of a database directory by a single
+  database instance, including within the same process.
+- Reject attempts to open an already-owned database directory.
 - Validate persistent storage and reconstruct the in-memory index
   before accepting operations.
 - Report initialization, recovery, and storage failures to the caller.
@@ -208,6 +209,8 @@ The database shall support logical deletion of existing keys.
 - Return `NotFound` when the specified key does not exist.
 - Preserve deletion semantics across recovery and compaction,
   subject to the selected durability policy.
+- Apply the configured durability policy to deletion records before
+  acknowledging a successful deletion.
 - Avoid writing unnecessary deletion records for absent keys.
 - Ensure repeated deletion attempts leave the key absent in the
   absence of intervening writes.
@@ -307,3 +310,24 @@ optimistic concurrency control to prevent unintended overwrites.
 
 Overwrite confirmation is a CLI responsibility. The underlying
 storage engine shall remain independent of interactive user input.
+
+### 5.10 Write Failure Semantics
+
+CrashKV shall distinguish between rejected operations and operations
+whose persistence outcome is uncertain.
+
+- Operations rejected during input validation shall not modify the
+  database.
+- Storage and synchronization failures shall be reported explicitly.
+- A failed write shall not automatically be assumed to have had no
+  effect on persistent storage.
+- When the persistence outcome of an operation cannot be determined,
+  the database shall communicate that uncertainty to the caller.
+- Recovery shall never expose partially written records as valid
+  database entries.
+- The database shall prevent further mutations when a storage failure
+  leaves its internal consistency uncertain, until safe operation
+  can be re-established.
+
+Detailed failure handling and recovery behavior shall be defined in
+the failure model and recovery guarantees.
