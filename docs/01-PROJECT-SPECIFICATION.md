@@ -331,3 +331,86 @@ whose persistence outcome is uncertain.
 
 Detailed failure handling and recovery behavior shall be defined in
 the failure model and recovery guarantees.
+
+
+
+## 6. Data Model
+
+CrashKV shall represent keys and values as opaque sequences of bytes.
+The storage engine shall preserve the exact byte representation
+provided by the caller without interpreting application-level data
+types or character encodings.
+
+### 6.1 Keys
+
+- Keys shall contain at least one byte.
+- Keys shall not exceed 4 KiB (4,096 bytes).
+- Keys may contain arbitrary byte sequences, including embedded
+  null characters.
+- Key equality shall be determined by exact byte-wise comparison.
+- Key comparisons shall be case-sensitive.
+- The database shall not perform character encoding validation,
+  case conversion, or Unicode normalization.
+
+### 6.2 Values
+
+- Values may contain arbitrary byte sequences, including embedded
+  null characters.
+- Empty values shall be supported.
+- Values shall not exceed 16 MiB (16,777,216 bytes).
+- Empty values shall remain distinguishable from missing keys
+  and deletion records.
+- The database shall preserve stored values without application-level
+  serialization or transformation.
+
+### 6.3 Data Representation
+
+All key lengths, value lengths, record lengths, and storage offsets
+shall be expressed in bytes.
+
+The storage engine shall:
+
+- Use explicit lengths when processing binary data.
+- Preserve embedded null characters during storage and retrieval.
+- Avoid relying on null-terminated string semantics.
+- Treat application-level serialization and deserialization as
+  caller responsibilities.
+- Define a consistent binary representation for persistent record
+  metadata independently of application data.
+
+### 6.4 Memory Ownership
+
+- Input keys and values shall remain owned by the caller unless
+  ownership is explicitly transferred.
+- Callers shall keep input buffers valid for the duration required
+  by the operation.
+- The database shall own any data it retains beyond the guaranteed
+  lifetime of caller-provided buffers.
+- The in-memory index shall own its stored keys.
+- Successfully retrieved values shall have independent ownership
+  and remain valid after subsequent database operations or closure.
+- Non-owning views shall not outlive their underlying storage.
+
+### 6.5 Size Constraints
+
+| Property | Minimum | Maximum |
+|---|---:|---:|
+| Key size | 1 byte | 4 KiB |
+| Value size | 0 bytes | 16 MiB |
+
+Size limits shall be inclusive and independent of the character
+encoding or application-level data type.
+
+### 6.6 Input Validation and Memory Safety
+
+- Validate key and value lengths before processing database operations.
+- Reject invalid input with an `InvalidArgument` result.
+- Leave the database unchanged when input validation fails.
+- Validate persistent record lengths before allocating memory
+  based on those lengths.
+- Use checked arithmetic when calculating record sizes, buffer
+  boundaries, and file offsets.
+- Prevent integer overflow, out-of-bounds access, and memory
+  allocation based on unvalidated persistent metadata.
+- Distinguish malformed persistent records from invalid caller input
+  and apply the documented corruption handling policy.
